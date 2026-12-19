@@ -1,0 +1,15 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: ai-zero-trust
+  labels:
+    kubernetes.io/metadata.name: ai-zero-trust
+    lab.openai.local/purpose: ai-zero-trust
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: ai-external-sim
+  labels:
+    kubernetes.io/metadata.name: ai-external-sim
+    lab.openai.local/purpose: simulated-external-only

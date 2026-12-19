@@ -1,0 +1,31 @@
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: adaptive-controller
+  namespace: ai-zero-trust
+automountServiceAccountToken: false
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: adaptive-quarantine-enforcer
+  namespace: ai-zero-trust
+rules:
+  - apiGroups: ["cilium.io"]
+    resources: ["ciliumnetworkpolicies"]
+    resourceNames: ["adaptive-quarantine-ai-agent"]
+    verbs: ["get", "patch"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: adaptive-quarantine-enforcer
+  namespace: ai-zero-trust
+subjects:
+  - kind: ServiceAccount
+    name: adaptive-controller
+    namespace: ai-zero-trust
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: adaptive-quarantine-enforcer

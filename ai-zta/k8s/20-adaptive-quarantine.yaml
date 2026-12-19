@@ -1,0 +1,17 @@
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: adaptive-quarantine-ai-agent
+  namespace: ai-zero-trust
+  labels:
+    lab.openai.local/control: adaptive-quarantine
+    lab.openai.local/quarantine-state: inactive
+spec:
+  description: Inactive pre-provisioned quarantine; the extra selector matches no reviewed workload.
+  endpointSelector:
+    matchLabels:
+      app: ai-agent
+      lab.openai.local/adaptive-quarantine-active: "true"
+  egressDeny:
+    - toEntities:
+        - all

@@ -1,0 +1,24 @@
+[
+  {
+    "op": "replace",
+    "path": "/metadata/labels/lab.openai.local~1quarantine-state",
+    "value": "active"
+  },
+  {
+    "op": "replace",
+    "path": "/spec",
+    "value": {
+      "description": "Deny every egress path from the AI agent after a deterministic multi-signal decision.",
+      "endpointSelector": {
+        "matchLabels": {
+          "app": "ai-agent"
+        }
+      },
+      "egressDeny": [
+        {
+          "toEntities": ["all"]
+        }
+      ]
+    }
+  }
+]

@@ -1,0 +1,6 @@
+__pycache__/
+tests/
+k8s/
+scripts/
+runtime/
+*.md

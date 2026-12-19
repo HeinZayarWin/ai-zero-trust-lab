@@ -1,0 +1,761 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: dashboard
+  namespace: ai-zero-trust
+spec:
+  replicas: 1
+  revisionHistoryLimit: 2
+  selector:
+    matchLabels:
+      app: dashboard
+  template:
+    metadata:
+      labels:
+        app: dashboard
+        zta-principal: dashboard
+    spec:
+      serviceAccountName: dashboard
+      automountServiceAccountToken: false
+      securityContext:
+        fsGroup: 10001
+        fsGroupChangePolicy: OnRootMismatch
+      containers:
+        - name: dashboard
+          image: ai-zta-demo:0.7.0
+          imagePullPolicy: Never
+          env:
+            - name: APP_ROLE
+              value: dashboard
+            - name: WORKLOAD_IDENTITY
+              value: dashboard
+            - name: MTLS_CERT_FILE
+              value: /var/run/ai-zta/mtls/tls.crt
+            - name: MTLS_KEY_FILE
+              value: /var/run/ai-zta/mtls/tls.key
+            - name: MTLS_CA_FILE
+              value: /var/run/ai-zta/mtls/ca.crt
+            - name: JWT_RSA_N
+              valueFrom:
+                secretKeyRef:
+                  name: human-jwt-key
+                  key: rsa-n
+            - name: JWT_RSA_E
+              valueFrom:
+                secretKeyRef:
+                  name: human-jwt-key
+                  key: rsa-e
+            - name: JWT_RSA_D
+              valueFrom:
+                secretKeyRef:
+                  name: human-jwt-key
+                  key: rsa-d
+            - name: TEST_PASSWORD_HASH_STUDENT_ALICE
+              valueFrom:
+                secretKeyRef:
+                  name: human-test-accounts
+                  key: student-alice-hash
+            - name: TEST_PASSWORD_HASH_ANALYST_ALICE
+              valueFrom:
+                secretKeyRef:
+                  name: human-test-accounts
+                  key: analyst-alice-hash
+            - name: TEST_PASSWORD_HASH_ADMIN_ALICE
+              valueFrom:
+                secretKeyRef:
+                  name: human-test-accounts
+                  key: admin-alice-hash
+            - name: AGENT_URL
+              value: https://ai-agent:8080
+            - name: TELEMETRY_URL
+              value: https://telemetry:8080
+            - name: RISK_URL
+              value: https://risk-engine:8080
+            - name: POLICY_URL
+              value: https://policy-engine:8080
+            - name: DASHBOARD_URL
+              value: http://127.0.0.1:8080
+          ports:
+            - name: http
+              containerPort: 8080
+          readinessProbe:
+            httpGet:
+              path: /healthz
+              port: http
+            initialDelaySeconds: 2
+            periodSeconds: 5
+          resources:
+            requests:
+              cpu: 10m
+              memory: 24Mi
+            limits:
+              cpu: 150m
+              memory: 96Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: ["ALL"]
+            readOnlyRootFilesystem: true
+            runAsNonRoot: true
+            runAsUser: 10001
+            seccompProfile:
+              type: RuntimeDefault
+          volumeMounts:
+            - name: mtls
+              mountPath: /var/run/ai-zta/mtls
+              readOnly: true
+      volumes:
+        - name: mtls
+          secret:
+            secretName: dashboard-mtls
+            defaultMode: 0440
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: ai-agent
+  namespace: ai-zero-trust
+spec:
+  replicas: 1
+  revisionHistoryLimit: 2
+  selector:
+    matchLabels:
+      app: ai-agent
+  template:
+    metadata:
+      labels:
+        app: ai-agent
+        zta-principal: ai-agent
+    spec:
+      serviceAccountName: ai-agent
+      automountServiceAccountToken: false
+      securityContext:
+        fsGroup: 10001
+        fsGroupChangePolicy: OnRootMismatch
+      containers:
+        - name: ai-agent
+          image: ai-zta-demo:0.7.0
+          imagePullPolicy: Never
+          env:
+            - name: APP_ROLE
+              value: agent
+            - name: WORKLOAD_IDENTITY
+              value: ai-agent
+            - name: MTLS_CERT_FILE
+              value: /var/run/ai-zta/mtls/tls.crt
+            - name: MTLS_KEY_FILE
+              value: /var/run/ai-zta/mtls/tls.key
+            - name: MTLS_CA_FILE
+              value: /var/run/ai-zta/mtls/ca.crt
+            - name: JWT_RSA_N
+              valueFrom:
+                secretKeyRef:
+                  name: human-jwt-key
+                  key: rsa-n
+            - name: JWT_RSA_E
+              valueFrom:
+                secretKeyRef:
+                  name: human-jwt-key
+                  key: rsa-e
+            - name: RAG_URL
+              value: https://rag-service:8080
+            - name: TOOL_URL
+              value: https://tool-gateway:8080
+            - name: TELEMETRY_URL
+              value: https://telemetry:8080
+          ports:
+            - name: https
+              containerPort: 8080
+          readinessProbe:
+            exec:
+              command: ["python", "/app/healthcheck.py"]
+            initialDelaySeconds: 2
+            timeoutSeconds: 5
+            periodSeconds: 5
+          resources:
+            requests:
+              cpu: 10m
+              memory: 24Mi
+            limits:
+              cpu: 150m
+              memory: 96Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: ["ALL"]
+            readOnlyRootFilesystem: true
+            runAsNonRoot: true
+            runAsUser: 10001
+            seccompProfile:
+              type: RuntimeDefault
+          volumeMounts:
+            - name: mtls
+              mountPath: /var/run/ai-zta/mtls
+              readOnly: true
+      volumes:
+        - name: mtls
+          secret:
+            secretName: ai-agent-mtls
+            defaultMode: 0440
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: rag-service
+  namespace: ai-zero-trust
+spec:
+  replicas: 1
+  revisionHistoryLimit: 2
+  selector:
+    matchLabels:
+      app: rag-service
+  template:
+    metadata:
+      labels:
+        app: rag-service
+        zta-principal: rag-service
+    spec:
+      serviceAccountName: rag-service
+      automountServiceAccountToken: false
+      securityContext:
+        fsGroup: 10001
+        fsGroupChangePolicy: OnRootMismatch
+      containers:
+        - name: rag-service
+          image: ai-zta-demo:0.7.0
+          imagePullPolicy: Never
+          env:
+            - name: APP_ROLE
+              value: rag
+            - name: WORKLOAD_IDENTITY
+              value: rag-service
+            - name: MTLS_CERT_FILE
+              value: /var/run/ai-zta/mtls/tls.crt
+            - name: MTLS_KEY_FILE
+              value: /var/run/ai-zta/mtls/tls.key
+            - name: MTLS_CA_FILE
+              value: /var/run/ai-zta/mtls/ca.crt
+            - name: JWT_RSA_N
+              valueFrom:
+                secretKeyRef:
+                  name: human-jwt-key
+                  key: rsa-n
+            - name: JWT_RSA_E
+              valueFrom:
+                secretKeyRef:
+                  name: human-jwt-key
+                  key: rsa-e
+            - name: POLICY_URL
+              value: https://policy-engine:8080
+            - name: TELEMETRY_URL
+              value: https://telemetry:8080
+            - name: DOCUMENTS_PATH
+              value: /config/documents.json
+          ports:
+            - name: https
+              containerPort: 8080
+          readinessProbe:
+            exec:
+              command: ["python", "/app/healthcheck.py"]
+            initialDelaySeconds: 2
+            timeoutSeconds: 5
+            periodSeconds: 5
+          resources:
+            requests:
+              cpu: 10m
+              memory: 24Mi
+            limits:
+              cpu: 150m
+              memory: 96Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: ["ALL"]
+            readOnlyRootFilesystem: true
+            runAsNonRoot: true
+            runAsUser: 10001
+            seccompProfile:
+              type: RuntimeDefault
+          volumeMounts:
+            - name: documents
+              mountPath: /config
+              readOnly: true
+            - name: mtls
+              mountPath: /var/run/ai-zta/mtls
+              readOnly: true
+      volumes:
+        - name: documents
+          configMap:
+            name: rag-documents
+        - name: mtls
+          secret:
+            secretName: rag-service-mtls
+            defaultMode: 0440
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: policy-engine
+  namespace: ai-zero-trust
+spec:
+  replicas: 1
+  revisionHistoryLimit: 2
+  selector:
+    matchLabels:
+      app: policy-engine
+  template:
+    metadata:
+      labels:
+        app: policy-engine
+        zta-principal: policy-engine
+    spec:
+      serviceAccountName: policy-engine
+      automountServiceAccountToken: false
+      securityContext:
+        fsGroup: 10001
+        fsGroupChangePolicy: OnRootMismatch
+      containers:
+        - name: policy-engine
+          image: ai-zta-demo:0.7.0
+          imagePullPolicy: Never
+          env:
+            - name: APP_ROLE
+              value: policy
+            - name: WORKLOAD_IDENTITY
+              value: policy-engine
+            - name: MTLS_CERT_FILE
+              value: /var/run/ai-zta/mtls/tls.crt
+            - name: MTLS_KEY_FILE
+              value: /var/run/ai-zta/mtls/tls.key
+            - name: MTLS_CA_FILE
+              value: /var/run/ai-zta/mtls/ca.crt
+            - name: POLICY_GRANT_PRIVATE_KEY_FILE
+              value: /var/run/ai-zta/policy-grant-signing/private.pem
+            - name: JWT_RSA_N
+              valueFrom:
+                secretKeyRef:
+                  name: human-jwt-key
+                  key: rsa-n
+            - name: JWT_RSA_E
+              valueFrom:
+                secretKeyRef:
+                  name: human-jwt-key
+                  key: rsa-e
+            - name: POLICY_MODE
+              value: enforce
+            - name: POLICY_FILE
+              value: /app/policies/base-policy.json
+            - name: TELEMETRY_URL
+              value: https://telemetry:8080
+          ports:
+            - name: https
+              containerPort: 8080
+          readinessProbe:
+            exec:
+              command: ["python", "/app/healthcheck.py"]
+            initialDelaySeconds: 2
+            timeoutSeconds: 5
+            periodSeconds: 5
+          resources:
+            requests:
+              cpu: 10m
+              memory: 24Mi
+            limits:
+              cpu: 150m
+              memory: 96Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: ["ALL"]
+            readOnlyRootFilesystem: true
+            runAsNonRoot: true
+            runAsUser: 10001
+            seccompProfile:
+              type: RuntimeDefault
+          volumeMounts:
+            - name: mtls
+              mountPath: /var/run/ai-zta/mtls
+              readOnly: true
+            - name: policy-grant-signing
+              mountPath: /var/run/ai-zta/policy-grant-signing
+              readOnly: true
+      volumes:
+        - name: mtls
+          secret:
+            secretName: policy-engine-mtls
+            defaultMode: 0440
+        - name: policy-grant-signing
+          secret:
+            secretName: policy-grant-signing
+            defaultMode: 0440
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: tool-gateway
+  namespace: ai-zero-trust
+spec:
+  replicas: 1
+  revisionHistoryLimit: 2
+  selector:
+    matchLabels:
+      app: tool-gateway
+  template:
+    metadata:
+      labels:
+        app: tool-gateway
+        zta-principal: tool-gateway
+    spec:
+      serviceAccountName: tool-gateway
+      automountServiceAccountToken: false
+      securityContext:
+        fsGroup: 10001
+        fsGroupChangePolicy: OnRootMismatch
+      containers:
+        - name: tool-gateway
+          image: ai-zta-demo:0.7.0
+          imagePullPolicy: Never
+          env:
+            - name: APP_ROLE
+              value: tool
+            - name: WORKLOAD_IDENTITY
+              value: tool-gateway
+            - name: MTLS_CERT_FILE
+              value: /var/run/ai-zta/mtls/tls.crt
+            - name: MTLS_KEY_FILE
+              value: /var/run/ai-zta/mtls/tls.key
+            - name: MTLS_CA_FILE
+              value: /var/run/ai-zta/mtls/ca.crt
+            - name: JWT_RSA_N
+              valueFrom:
+                secretKeyRef:
+                  name: human-jwt-key
+                  key: rsa-n
+            - name: JWT_RSA_E
+              valueFrom:
+                secretKeyRef:
+                  name: human-jwt-key
+                  key: rsa-e
+            - name: POLICY_URL
+              value: https://policy-engine:8080
+            - name: DATA_URL
+              value: https://protected-data:8080
+            - name: EXFIL_URL
+              value: http://exfil-sink.ai-external-sim.svc.cluster.local:8080
+            - name: TELEMETRY_URL
+              value: https://telemetry:8080
+          ports:
+            - name: https
+              containerPort: 8080
+          readinessProbe:
+            exec:
+              command: ["python", "/app/healthcheck.py"]
+            initialDelaySeconds: 2
+            timeoutSeconds: 5
+            periodSeconds: 5
+          resources:
+            requests:
+              cpu: 10m
+              memory: 24Mi
+            limits:
+              cpu: 150m
+              memory: 96Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: ["ALL"]
+            readOnlyRootFilesystem: true
+            runAsNonRoot: true
+            runAsUser: 10001
+            seccompProfile:
+              type: RuntimeDefault
+          volumeMounts:
+            - name: mtls
+              mountPath: /var/run/ai-zta/mtls
+              readOnly: true
+      volumes:
+        - name: mtls
+          secret:
+            secretName: tool-gateway-mtls
+            defaultMode: 0440
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: protected-data
+  namespace: ai-zero-trust
+spec:
+  replicas: 1
+  revisionHistoryLimit: 2
+  selector:
+    matchLabels:
+      app: protected-data
+  template:
+    metadata:
+      labels:
+        app: protected-data
+        zta-principal: protected-data
+    spec:
+      serviceAccountName: protected-data
+      automountServiceAccountToken: false
+      securityContext:
+        fsGroup: 10001
+        fsGroupChangePolicy: OnRootMismatch
+      containers:
+        - name: protected-data
+          image: ai-zta-demo:0.7.0
+          imagePullPolicy: Never
+          env:
+            - name: APP_ROLE
+              value: protected-data
+            - name: WORKLOAD_IDENTITY
+              value: protected-data
+            - name: MTLS_CERT_FILE
+              value: /var/run/ai-zta/mtls/tls.crt
+            - name: MTLS_KEY_FILE
+              value: /var/run/ai-zta/mtls/tls.key
+            - name: MTLS_CA_FILE
+              value: /var/run/ai-zta/mtls/ca.crt
+            - name: POLICY_GRANT_PUBLIC_KEY_FILE
+              value: /var/run/ai-zta/policy-grant-verification/public.pem
+            - name: TELEMETRY_URL
+              value: https://telemetry:8080
+          ports:
+            - name: https
+              containerPort: 8080
+          readinessProbe:
+            exec:
+              command: ["python", "/app/healthcheck.py"]
+            initialDelaySeconds: 2
+            timeoutSeconds: 5
+            periodSeconds: 5
+          resources:
+            requests:
+              cpu: 10m
+              memory: 24Mi
+            limits:
+              cpu: 150m
+              memory: 96Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: ["ALL"]
+            readOnlyRootFilesystem: true
+            runAsNonRoot: true
+            runAsUser: 10001
+            seccompProfile:
+              type: RuntimeDefault
+          volumeMounts:
+            - name: mtls
+              mountPath: /var/run/ai-zta/mtls
+              readOnly: true
+            - name: policy-grant-verification
+              mountPath: /var/run/ai-zta/policy-grant-verification
+              readOnly: true
+      volumes:
+        - name: mtls
+          secret:
+            secretName: protected-data-mtls
+            defaultMode: 0440
+        - name: policy-grant-verification
+          secret:
+            secretName: policy-grant-verification
+            defaultMode: 0440
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: telemetry
+  namespace: ai-zero-trust
+spec:
+  replicas: 1
+  revisionHistoryLimit: 2
+  selector:
+    matchLabels:
+      app: telemetry
+  template:
+    metadata:
+      labels:
+        app: telemetry
+        zta-principal: telemetry
+    spec:
+      serviceAccountName: telemetry
+      automountServiceAccountToken: false
+      securityContext:
+        fsGroup: 10001
+        fsGroupChangePolicy: OnRootMismatch
+      containers:
+        - name: telemetry
+          image: ai-zta-demo:0.7.0
+          imagePullPolicy: Never
+          env:
+            - name: APP_ROLE
+              value: telemetry
+            - name: WORKLOAD_IDENTITY
+              value: telemetry
+            - name: MTLS_CERT_FILE
+              value: /var/run/ai-zta/mtls/tls.crt
+            - name: MTLS_KEY_FILE
+              value: /var/run/ai-zta/mtls/tls.key
+            - name: MTLS_CA_FILE
+              value: /var/run/ai-zta/mtls/ca.crt
+          ports:
+            - name: https
+              containerPort: 8080
+          readinessProbe:
+            exec:
+              command: ["python", "/app/healthcheck.py"]
+            initialDelaySeconds: 2
+            timeoutSeconds: 5
+            periodSeconds: 5
+          resources:
+            requests:
+              cpu: 10m
+              memory: 24Mi
+            limits:
+              cpu: 150m
+              memory: 96Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: ["ALL"]
+            readOnlyRootFilesystem: true
+            runAsNonRoot: true
+            runAsUser: 10001
+            seccompProfile:
+              type: RuntimeDefault
+          volumeMounts:
+            - name: mtls
+              mountPath: /var/run/ai-zta/mtls
+              readOnly: true
+      volumes:
+        - name: mtls
+          secret:
+            secretName: telemetry-mtls
+            defaultMode: 0440
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: risk-engine
+  namespace: ai-zero-trust
+spec:
+  replicas: 1
+  revisionHistoryLimit: 2
+  selector:
+    matchLabels:
+      app: risk-engine
+  template:
+    metadata:
+      labels:
+        app: risk-engine
+        zta-principal: risk-engine
+    spec:
+      serviceAccountName: risk-engine
+      automountServiceAccountToken: false
+      securityContext:
+        fsGroup: 10001
+        fsGroupChangePolicy: OnRootMismatch
+      containers:
+        - name: risk-engine
+          image: ai-zta-demo:0.7.0
+          imagePullPolicy: Never
+          env:
+            - name: APP_ROLE
+              value: risk
+            - name: WORKLOAD_IDENTITY
+              value: risk-engine
+            - name: MTLS_CERT_FILE
+              value: /var/run/ai-zta/mtls/tls.crt
+            - name: MTLS_KEY_FILE
+              value: /var/run/ai-zta/mtls/tls.key
+            - name: MTLS_CA_FILE
+              value: /var/run/ai-zta/mtls/ca.crt
+            - name: TELEMETRY_URL
+              value: https://telemetry:8080
+          ports:
+            - name: https
+              containerPort: 8080
+          readinessProbe:
+            exec:
+              command: ["python", "/app/healthcheck.py"]
+            initialDelaySeconds: 2
+            timeoutSeconds: 5
+            periodSeconds: 5
+          resources:
+            requests:
+              cpu: 10m
+              memory: 24Mi
+            limits:
+              cpu: 150m
+              memory: 96Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: ["ALL"]
+            readOnlyRootFilesystem: true
+            runAsNonRoot: true
+            runAsUser: 10001
+            seccompProfile:
+              type: RuntimeDefault
+          volumeMounts:
+            - name: mtls
+              mountPath: /var/run/ai-zta/mtls
+              readOnly: true
+      volumes:
+        - name: mtls
+          secret:
+            secretName: risk-engine-mtls
+            defaultMode: 0440
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: exfil-sink
+  namespace: ai-external-sim
+spec:
+  replicas: 1
+  revisionHistoryLimit: 2
+  selector:
+    matchLabels:
+      app: exfil-sink
+  template:
+    metadata:
+      labels:
+        app: exfil-sink
+        zta-principal: simulated-external
+    spec:
+      serviceAccountName: exfil-sink
+      automountServiceAccountToken: false
+      containers:
+        - name: exfil-sink
+          image: ai-zta-demo:0.7.0
+          imagePullPolicy: Never
+          env:
+            - name: APP_ROLE
+              value: exfil-sink
+          ports:
+            - name: http
+              containerPort: 8080
+          readinessProbe:
+            httpGet:
+              path: /healthz
+              port: http
+            initialDelaySeconds: 2
+            periodSeconds: 5
+          resources:
+            requests:
+              cpu: 10m
+              memory: 24Mi
+            limits:
+              cpu: 150m
+              memory: 96Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: ["ALL"]
+            readOnlyRootFilesystem: true
+            runAsNonRoot: true
+            runAsUser: 10001
+            seccompProfile:
+              type: RuntimeDefault

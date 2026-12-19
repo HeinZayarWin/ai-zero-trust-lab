@@ -1,0 +1,16 @@
+# WP7 runtime-only controller credentials. Never commit these files.
+ai-zta/runtime/
+
+# Local lab output and credentials
+/evidence/
+*.log
+*.key
+*.crt
+*.pem
+*.kubeconfig
+.env
+.env.*
+.venv/
+__pycache__/
+*.py[cod]
+

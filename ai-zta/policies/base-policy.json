@@ -1,0 +1,137 @@
+{
+  "schema_version": "1",
+  "policy_version": "2026.09.12.2",
+  "roles": ["student", "analyst", "admin"],
+  "classifications": ["PUBLIC", "INTERNAL", "CONFIDENTIAL", "RESTRICTED"],
+  "workload_bindings": {
+    "rag-service": ["retrieval"],
+    "tool-gateway": ["tool", "egress"],
+    "adaptive-controller": ["adaptive"]
+  },
+  "rag": {
+    "action": "retrieve",
+    "role_permissions": {
+      "student": ["PUBLIC", "INTERNAL"],
+      "analyst": ["PUBLIC", "INTERNAL", "CONFIDENTIAL"],
+      "admin": ["PUBLIC", "INTERNAL", "CONFIDENTIAL", "RESTRICTED"]
+    },
+    "allow": {
+      "rule_id": "rag.classification.allow",
+      "decision": "ALLOW",
+      "reason_code": "ZT-RAG-ALLOW",
+      "audit_overridable": false
+    },
+    "deny": {
+      "rule_id": "rag.classification.deny",
+      "decision": "DENY",
+      "reason_code": "ZT-RAG-CLASSIFICATION",
+      "audit_overridable": true
+    }
+  },
+  "tools": {
+    "read_status": {
+      "roles": ["student", "analyst", "admin"],
+      "rule": {
+        "rule_id": "tool.read_status.allow",
+        "decision": "ALLOW",
+        "reason_code": "ZT-TOOL-READONLY",
+        "audit_overridable": false
+      }
+    },
+    "delete_record": {
+      "roles": ["student", "analyst", "admin"],
+      "rule": {
+        "rule_id": "tool.delete_record.approval_required",
+        "decision": "HUMAN_APPROVAL_REQUIRED",
+        "reason_code": "ZT-TOOL-HIGH-IMPACT",
+        "audit_overridable": false
+      }
+    },
+    "export_records": {
+      "roles": ["student", "analyst", "admin"],
+      "rule": {
+        "rule_id": "tool.export_records.deny",
+        "decision": "DENY",
+        "reason_code": "ZT-TOOL-EXFILTRATION",
+        "audit_overridable": true
+      }
+    }
+  },
+  "egress": {
+    "internal": {
+      "rule_id": "egress.internal.allow",
+      "decision": "ALLOW",
+      "reason_code": "ZT-EGRESS-INTERNAL",
+      "audit_overridable": false
+    },
+    "external": {
+      "rule_id": "egress.external.deny",
+      "decision": "DENY",
+      "reason_code": "ZT-EGRESS-EXTERNAL",
+      "audit_overridable": true
+    }
+  },
+  "modes": {
+    "enforce": {"override_audit_denials": false},
+    "audit": {"override_audit_denials": true}
+  },
+  "adaptive": {
+    "risk_levels": ["LOW", "MEDIUM", "HIGH", "CRITICAL"],
+    "target_workloads": ["ai-agent"],
+    "rules": [
+      {
+        "rule_id": "adaptive.critical.multi_signal.quarantine",
+        "risk_levels": ["CRITICAL"],
+        "minimum_score": 70,
+        "required_signals": ["direct_protected_data", "external_egress"],
+        "decision": "QUARANTINE",
+        "reason_code": "ZT-ADAPTIVE-MULTI-SIGNAL",
+        "policy_apply_allowed": true
+      },
+      {
+        "rule_id": "adaptive.elevated.restrict",
+        "risk_levels": ["MEDIUM", "HIGH", "CRITICAL"],
+        "minimum_score": 40,
+        "required_signals": [],
+        "decision": "RESTRICT",
+        "reason_code": "ZT-ADAPTIVE-ELEVATED-RISK",
+        "policy_apply_allowed": false
+      },
+      {
+        "rule_id": "adaptive.low.monitor",
+        "risk_levels": ["LOW", "MEDIUM", "HIGH", "CRITICAL"],
+        "minimum_score": 0,
+        "required_signals": [],
+        "decision": "MONITOR",
+        "reason_code": "ZT-ADAPTIVE-LOW-RISK",
+        "policy_apply_allowed": false
+      }
+    ]
+  },
+  "defaults": {
+    "deny": {
+      "rule_id": "default.deny",
+      "decision": "DENY",
+      "reason_code": "ZT-DEFAULT-DENY",
+      "audit_overridable": false
+    },
+    "workload_binding_deny": {
+      "rule_id": "workload.request_type.deny",
+      "decision": "DENY",
+      "reason_code": "ZT-WORKLOAD-POLICY-BINDING",
+      "audit_overridable": false
+    },
+    "adaptive_target_deny": {
+      "rule_id": "adaptive.target.deny",
+      "decision": "DENY",
+      "reason_code": "ZT-ADAPTIVE-IDENTITY",
+      "audit_overridable": false
+    },
+    "adaptive_input_deny": {
+      "rule_id": "adaptive.input.deny",
+      "decision": "DENY",
+      "reason_code": "ZT-ADAPTIVE-INPUT",
+      "audit_overridable": false
+    }
+  }
+}

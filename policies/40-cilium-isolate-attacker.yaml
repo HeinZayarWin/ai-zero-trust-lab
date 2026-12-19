@@ -1,0 +1,13 @@
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: isolate-attacker
+  namespace: zero-trust-demo
+spec:
+  description: Reinforce attacker isolation with a Cilium endpoint policy.
+  endpointSelector:
+    matchLabels:
+      app: attacker
+  ingressDeny:
+    - fromEntities:
+        - all

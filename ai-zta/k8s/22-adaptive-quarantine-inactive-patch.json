@@ -1,0 +1,25 @@
+[
+  {
+    "op": "replace",
+    "path": "/metadata/labels/lab.openai.local~1quarantine-state",
+    "value": "inactive"
+  },
+  {
+    "op": "replace",
+    "path": "/spec",
+    "value": {
+      "description": "Inactive pre-provisioned quarantine; the extra selector matches no reviewed workload.",
+      "endpointSelector": {
+        "matchLabels": {
+          "app": "ai-agent",
+          "lab.openai.local/adaptive-quarantine-active": "true"
+        }
+      },
+      "egressDeny": [
+        {
+          "toEntities": ["all"]
+        }
+      ]
+    }
+  }
+]
